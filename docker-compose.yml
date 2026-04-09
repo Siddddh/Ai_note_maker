@@ -1,0 +1,46 @@
+services:
+  redis:
+    image: redis:alpine
+    ports:
+      - "6380:6379"
+    restart: always
+
+  api:
+    build: 
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    volumes:
+      - sqlite_data:/app/data
+      - ./exports:/app/exports
+      - ./logs:/app/logs
+    restart: always
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    deploy:
+      replicas: 2 # Default 2 isolated bots
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - DISPLAY=:99
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    volumes:
+      - ./exports:/app/exports
+      - ./logs:/app/logs
+      - sqlite_data:/app/data
+    restart: always
+
+volumes:
+  sqlite_data:

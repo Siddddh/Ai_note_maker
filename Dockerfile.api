@@ -1,0 +1,24 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install required system dependencies (gcc, portaudio) and uv
+RUN apt-get update && apt-get install -y \
+    gcc \
+    portaudio19-dev \
+    python3-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install uv
+
+# Copy lock files and sync dependencies to virtual environment
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen
+
+# Copy source code
+COPY . .
+
+# Expose API port
+EXPOSE 8000
+
+# Run FastAPI server through uv
+CMD ["uv", "run", "uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]

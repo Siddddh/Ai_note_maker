@@ -1,0 +1,32 @@
+# Using Playwright official image to ensure system dependencies for Chromium exist
+FROM mcr.microsoft.com/playwright/python:v1.58.0-jammy
+
+WORKDIR /app
+
+# Install pulseaudio for isolated audio recording and xvfb for virtual display
+RUN apt-get update && apt-get install -y \
+    pulseaudio \
+    xvfb \
+    ffmpeg \
+    portaudio19-dev \
+    python3-pyaudio \
+    build-essential \
+    python3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv package manager
+RUN pip install uv
+
+# Sync Python dependencies
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen
+
+# Copy the rest of the application
+COPY . .
+
+# Add entrypoint for isolated PulseAudio setup
+COPY worker-entrypoint.sh /app/
+RUN chmod +x /app/worker-entrypoint.sh
+
+# Start xvfb, pulseaudio, and celery
+CMD ["/app/worker-entrypoint.sh"]

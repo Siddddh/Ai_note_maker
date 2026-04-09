@@ -1,0 +1,43 @@
+    async def start(self) -> None:
+        """Launch Chromium in a fresh incognito context (no profile, no cache)."""
+        self._playwright = await async_playwright().start()
+
+        # Check for virtual webcam avatar stream
+        avatar_stream = "/app/assets/bot_avatar.mjpeg"
+        fake_video_args = [
+            "--use-fake-ui-for-media-stream",
+            "--use-fake-device-for-media-stream",
+        ]
+        if Path(avatar_stream).exists():
+            fake_video_args.append(f"--use-file-for-fake-video-capture={avatar_stream}")
+
+        # Launch browser (not persistent — fresh incognito every time)
+        self._browser = await self._playwright.chromium.launch(
+            headless=self.headless,
+            ignore_default_args=["--mute-audio"],
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+                "--disable-infobars",
+                "--window-size=1280,800",
+                "--autoplay-policy=no-user-gesture-required",
+                *fake_video_args,
+            ],
+        )
+
+        # Create a fresh context (equivalent to incognito — zero cookies/storage)
+        self._context = await self._browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            ignore_https_errors=True,
+            permissions=["microphone", "camera"],
+        )
+        self.page = await self._context.new_page()
+        
+        # Inject script to hide webdriver flag from Google's bot detection
+        await self.page.add_init_script("""
+            Object.defineProperty(navigator, 'webdriver', {
+                get: () => undefined
+            })
+        """)
+        
+        logger.info("Browser started (headless=%s, incognito mode)", self.headless)
